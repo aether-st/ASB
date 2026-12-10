@@ -171,7 +171,7 @@
 </style>
 {% endblock %}
 {% block scripts %}
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="{{ url_for('static', filename='vendor/html5-qrcode.min.js') }}"></script>
 <script>
 let products=[],cart={},pay='cash';
 
@@ -188,7 +188,7 @@ function renderGrid(){
   g.innerHTML=products.length?products.map(p=>`
     <button class="p-btn ${p.stock<=0?'off':''}" onclick="tap(${p.id})">
       <div>
-        <div class="p-name">${p.name}</div>
+        <div class="p-name">${esc(p.name)}</div>
         <div class="p-stock">остаток: ${p.stock}</div>
       </div>
       <div class="p-price">${fmt(p.price)}</div>
@@ -223,7 +223,7 @@ function renderLines(){
   document.getElementById('cart-lines').innerHTML=ids.length?ids.map(id=>{
     const p=products.find(x=>x.id==id);
     return `<div class="cart-line">
-      <div class="cl-name">${p.name}<br><span class="muted">${fmt(p.price)}</span></div>
+      <div class="cl-name">${esc(p.name)}<br><span class="muted">${fmt(p.price)}</span></div>
       <button class="qty-btn" onclick="chg(${id},-1)">−</button>
       <div class="cl-qty">${cart[id]}</div>
       <button class="qty-btn" onclick="chg(${id},1)">+</button>

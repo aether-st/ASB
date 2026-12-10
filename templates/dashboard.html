@@ -58,14 +58,14 @@ async function load(){
 
   document.getElementById('low-list').innerHTML=d.low_stock.length
     ? d.low_stock.map(p=>`<div class="today-item">
-        <span>${p.name}</span>
+        <span>${esc(p.name)}</span>
         <b style="color:var(--red); background: var(--red-bg); padding: 4px 8px; border-radius: 6px;">${p.stock} шт</b>
       </div>`).join('')
     : '<div class="empty" style="padding:20px">Всё в наличии 👍</div>';
 
   document.getElementById('todo-list').innerHTML=d.new_orders.length
     ? d.new_orders.map(o=>`<div class="today-item">
-        <span>#${o.id} <b>${o.client}</b></span>
+        <span>#${o.id} <b>${esc(o.client)}</b></span>
         <b>${fmt(o.total)}</b>
       </div>`).join('')
     : '<div class="empty" style="padding:20px">Новых заказов нет</div>';

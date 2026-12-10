@@ -190,6 +190,11 @@ button:hover{transform:translateY(-1px)}
 <script>
 function showToast(msg,type='success'){const t=document.createElement('div');t.className=`toast toast-${type}`;t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.classList.add('show'),10);setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),300)},3500)}
 const fmt=n=>(+n||0).toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽';
+/* Экранирование данных, приходящих с сервера, перед вставкой через innerHTML.
+   Всё, что вводит пользователь (названия товаров, имена клиентов, логины, комментарии),
+   обязано проходить через esc() — иначе получается XSS. */
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const escAttr=esc;
 const statusRu={new:'Новый',done:'Выполнен',cancelled:'Отменён'};
 const payRu={cash:'наличные',bank:'счёт',terminal:'карта'};
 const IS_DIRECTOR=document.body.dataset.role==='director';

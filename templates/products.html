@@ -116,8 +116,8 @@ function render(){
     (p.category||'').toLowerCase().includes(q)||
     (p.barcode||'').includes(q));
   document.getElementById('tbody').innerHTML=f.length?f.map(p=>`<tr>
-    <td><b>${p.name}</b>${p.barcode?`<div style="font-size:.75em;color:var(--muted)">🔖 ${p.barcode}</div>`:''}</td>
-    <td style="color:var(--muted)">${p.category||'—'}</td>
+    <td><b>${esc(p.name)}</b>${p.barcode?`<div style="font-size:.75em;color:var(--muted)">🔖 ${esc(p.barcode)}</div>`:''}</td>
+    <td style="color:var(--muted)">${esc(p.category)||'—'}</td>
     <td>${fmt(p.price)}</td><td style="color:var(--muted)">${fmt(p.cost)}</td>
     <td>${p.stock<=5?`<span class="badge cancelled">${p.stock}</span>`:p.stock}</td>
     <td style="text-align:right">
@@ -168,7 +168,7 @@ function openPurchase(){
   if(!data.length){showToast('сначала добавь товар','error');return}
   const sel=document.getElementById('pur-product');
   sel.innerHTML=data.map(p=>
-    `<option value="${p.id}" data-cost="${p.cost}" data-stock="${p.stock}">${p.name} (ост: ${p.stock})</option>`).join('');
+    `<option value="${p.id}" data-cost="${p.cost}" data-stock="${p.stock}">${esc(p.name)} (ост: ${p.stock})</option>`).join('');
   document.getElementById('pur-qty').value='1';
   document.getElementById('pur-cost').value=data[0].cost||'';
   document.getElementById('pur-account').value='cash';
