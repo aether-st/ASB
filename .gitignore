@@ -1,0 +1,21 @@
+.env
+license.key
+trial.json
+pending_payment.json
+instance/
+backups/
+*.db
+*.sqlite3
+__pycache__/
+*.pyc
+.venv/
+venv/
+users.json
+cert.pem
+key.pem
+*.pem
+# PyInstaller
+build/
+dist/
+*.spec
+logs/

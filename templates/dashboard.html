@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}ASB — Сегодня{% endblock %}
+{% block content %}
+<h1 class="page-title">Обзор за сегодня</h1>
+
+<div class="today-hero">
+  <div class="today-big">
+    <div class="today-label">Выручка сегодня</div>
+    <div class="today-sum" id="t-revenue">—</div>
+    <div class="today-sub">Прибыль: <span id="t-profit" style="color:var(--green)">—</span> · Заказов: <b id="t-orders">—</b></div>
+  </div>
+  <button class="btn-primary btn-big" onclick="location.href='/sale'" style="font-size: 1.1em; padding: 16px 32px; border-radius: 12px;">＋ Новая продажа</button>
+</div>
+
+<div class="today-grid">
+  <div class="card">
+    <h3>⚠️ Заканчивается</h3>
+    <div id="low-list"></div>
+  </div>
+  <div class="card">
+    <h3>🕐 Новые заказы</h3>
+    <div id="todo-list"></div>
+  </div>
+</div>
+
+<style>
+.today-hero {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    background: linear-gradient(135deg, rgba(99,102,241,0.1), rgba(26,26,37,0.9));
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 32px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+}
+.today-big { flex: 1; min-width: 250px; }
+.today-label { font-size: 0.85em; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+.today-sum { font-size: 3.5em; font-weight: 900; font-family: 'SF Mono', monospace; line-height: 1.1; margin: 8px 0; color: #fff; }
+.today-sub { color: var(--muted); font-size: 1em; }
+.today-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.today-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.95em; }
+.today-item:last-child { border-bottom: none; }
+.today-item .muted { color: var(--muted); font-size: 0.85em; }
+@media(max-width:700px){ .today-grid { grid-template-columns: 1fr; } .today-sum { font-size: 2.5em; } }
+</style>
+{% endblock %}
+{% block scripts %}
+<script>
+async function load(){
+  const d=await (await fetch('/api/today')).json();
+  document.getElementById('t-revenue').textContent=fmt(d.revenue);
+  document.getElementById('t-profit').textContent=fmt(d.profit);
+  document.getElementById('t-orders').textContent=d.orders_today;
+
+  document.getElementById('low-list').innerHTML=d.low_stock.length
+    ? d.low_stock.map(p=>`<div class="today-item">
+        <span>${p.name}</span>
+        <b style="color:var(--red); background: var(--red-bg); padding: 4px 8px; border-radius: 6px;">${p.stock} шт</b>
+      </div>`).join('')
+    : '<div class="empty" style="padding:20px">Всё в наличии 👍</div>';
+
+  document.getElementById('todo-list').innerHTML=d.new_orders.length
+    ? d.new_orders.map(o=>`<div class="today-item">
+        <span>#${o.id} <b>${o.client}</b></span>
+        <b>${fmt(o.total)}</b>
+      </div>`).join('')
+    : '<div class="empty" style="padding:20px">Новых заказов нет</div>';
+}
+load();
+</script>
+{% endblock %}

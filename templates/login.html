@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ASB — вход</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: -apple-system, 'Segoe UI', Roboto, sans-serif;
+    background-color: #0a0a0f;
+    color: #e8e8f0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
+
+/* Фон с логотипом */
+body::before {
+    content: "";
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-image: url("/static/logo.png");
+    background-size: cover;
+    background-position: center;
+    opacity: 0.25; /* Сделал чуть ярче */
+    z-index: -1;
+}
+
+.card {
+    background: rgba(26, 26, 37, 0.95);
+    border: 2px solid #2a2a3a;
+    border-radius: 16px;
+    padding: 36px;
+    width: 100%;
+    max-width: 400px;
+    margin: 20px;
+    position: relative;
+    z-index: 1;
+}
+
+h1 { text-align: center; font-size: 2em; color: #00ff41; margin-bottom: 10px; letter-spacing: 2px; }
+p { text-align: center; color: #8888a0; margin-bottom: 20px; font-size: 0.9em; }
+label { display: block; font-size: 0.8em; color: #8888a0; margin-bottom: 6px; text-transform: uppercase; }
+input { 
+    width: 100%; 
+    padding: 12px; 
+    background: #0a0a0f; 
+    border: 1px solid #2a2a3a; 
+    border-radius: 8px; 
+    color: #fff; 
+    margin-bottom: 16px; 
+    font-family: inherit;
+}
+input:focus { outline: none; border-color: #00ff41; }
+
+/* Убойный фикс для желтого пароля */
+input:-webkit-autofill,
+input:-webkit-autofill:hover, 
+input:-webkit-autofill:focus, 
+input:-webkit-autofill:active{
+    -webkit-box-shadow: 0 0 0 100px #0a0a0f inset !important;
+    -webkit-text-fill-color: #fff !important;
+    transition: background-color 5000s ease-in-out 0s;
+}
+
+button { width: 100%; padding: 13px; background: #6366f1; color: #fff; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+button:hover { background: #4f46e5; }
+.err { color: #ef4444; text-align: center; margin-top: 10px; min-height: 1.2em; }
+.link { text-align: center; margin-top: 16px; color: #8888a0; }
+.link a { color: #a855f7; }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <h1>AETHER</h1>
+  <p>ASB — Учет для бизнеса</p>
+  
+  <form onsubmit="login(event)">
+    <label>Логин</label>
+    <input type="text" id="username" required autocomplete="off">
+    <label>Пароль</label>
+    <input type="password" id="pass" required autocomplete="new-password">
+    <button>Войти</button>
+    <div class="err" id="err"></div>
+  </form>
+  
+  <div class="link">Нет аккаунта? <a href="/register">Создать</a></div>
+</div>
+
+<script>
+async function login(e){
+  e.preventDefault();
+  document.getElementById('err').textContent='';
+  const r = await fetch('/api/auth/login', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      username: document.getElementById('username').value,
+      password: document.getElementById('pass').value
+    })
+  });
+  if(r.ok) location.href='/';
+  else document.getElementById('err').textContent = (await r.json()).error;
+}
+</script>
+</body>
+</html>
