@@ -85,6 +85,14 @@ def _license_gate():
     return current_app.extensions["asb_license"]
 
 
+def _session_user(username: str) -> dict | None:
+    """Актуальная запись пользователя из users.json (для проверки сессии)."""
+    from .runtime import settings
+    from .services import users as users_service
+
+    return users_service.find_user(settings(), username)
+
+
 def login_required(view: Callable) -> Callable:
     @wraps(view)
     def wrapper(*args, **kwargs):
@@ -93,10 +101,23 @@ def login_required(view: Callable) -> Callable:
             if request.path.startswith("/api/"):
                 return jsonify({"error": "Пробный период истек"}), 402
             return redirect(url_for("licensing.activate_page"))
-        if "user_id" not in session:
+        username = session.get("user_id")
+        if not username:
             if request.path.startswith("/api/"):
                 return jsonify({"error": "не авторизован"}), 401
             return redirect(url_for("auth.login_page"))
+
+        # Пользователь мог быть удалён или его роль изменена директором — сессия
+        # не должна переживать это (иначе удалённый сотрудник работал бы до истечения cookie).
+        user = _session_user(str(username))
+        if user is None:
+            session.clear()
+            log.info("Сессия пользователя %s закрыта: учётной записи больше нет", username)
+            if request.path.startswith("/api/"):
+                return jsonify({"error": "не авторизован"}), 401
+            return redirect(url_for("auth.login_page"))
+        if user.get("role") != session.get("role"):
+            session["role"] = user.get("role", "staff")
         return view(*args, **kwargs)
 
     return wrapper

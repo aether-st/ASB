@@ -5,8 +5,12 @@
 
 <div class="card">
   <h3>Пользователи системы</h3>
+  <p style="color:var(--muted);font-size:.85em;margin-top:6px">
+    Роль меняется прямо в списке. Встроенную учётную запись <b>director</b> изменить нельзя —
+    это «первый вход» на случай, если права потеряны. Последнего директора понизить тоже нельзя.
+  </p>
   <table>
-    <thead><tr><th>Логин</th><th>Роль</th><th></th></tr></thead>
+    <thead><tr><th>Логин</th><th>Роль</th><th>Права</th><th></th></tr></thead>
     <tbody id="users-table"></tbody>
   </table>
   <div style="margin-top:16px">
@@ -84,13 +88,47 @@ async function load() {
   document.getElementById('users-table').innerHTML = users.map(u => `
     <tr>
       <td><b>${esc(u.username)}</b></td>
-      <td><span class="badge ${u.role === 'director' ? 'done' : 'new'}">${esc(u.role)}</span></td>
-      <td style="text-align:right">
+      <td><span class="badge ${u.role === 'director' ? 'done' : 'new'}">${u.role === 'director' ? 'директор' : 'продавец'}</span></td>
+      <td>
+        ${u.username === 'director' ? '<span style="color:var(--muted);font-size:.85em">встроенная, не меняется</span>' : `
+        <select data-user="${escAttr(u.username)}" onchange="changeRole(this)"
+                style="padding:8px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text)">
+          <option value="staff" ${u.role === 'staff' ? 'selected' : ''}>продавец</option>
+          <option value="director" ${u.role === 'director' ? 'selected' : ''}>директор</option>
+        </select>`}
+      </td>
+      <td style="text-align:right;white-space:nowrap">
+        <button class="btn-secondary btn-sm" data-user="${escAttr(u.username)}" onclick="resetPassword(this.dataset.user)">пароль</button>
         ${u.username !== 'director' ? `<button class="btn-danger btn-sm" data-user="${escAttr(u.username)}" onclick="delUser(this.dataset.user)">Удалить</button>` : ''}
       </td>
     </tr>
   `).join('');
   loadJournal();
+}
+
+async function changeRole(select) {
+  const username = select.dataset.user;
+  const role = select.value;
+  const r = await fetch('/api/users/' + encodeURIComponent(username) + '/role', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role: role })
+  });
+  if (r.ok) showToast(username + ': ' + (role === 'director' ? 'права директора выданы' : 'роль продавца'));
+  else showToast((await r.json()).error, 'error');
+  load();
+}
+
+async function resetPassword(username) {
+  const password = prompt('Новый пароль для «' + username + '» (минимум 4 символа):');
+  if (!password) return;
+  const r = await fetch('/api/users/' + encodeURIComponent(username) + '/password', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: password })
+  });
+  if (r.ok) showToast('Пароль изменён: ' + username);
+  else showToast((await r.json()).error, 'error');
 }
 
 async function delUser(username) {
