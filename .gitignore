@@ -19,3 +19,13 @@ build/
 dist/
 *.spec
 logs/
+# Тесты и линтеры
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Диагностика базы и служебные файлы нового формата
+*.corrupt-*.db
+.trial.json
+.keylist_cache.json
