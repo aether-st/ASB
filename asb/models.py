@@ -89,8 +89,7 @@ class CashTx(db.Model):
 class AuditLog(db.Model):
     """Журнал действий: отмены заказов, закупки, восстановление базы, вход директора.
 
-    В интерфейсе не отображается (UI не меняется), но даёт след там, где раньше
-    данные просто исчезали (например, при отмене заказа удалялась касса).
+    Записи неизменяемы: правку и удаление запрещают триггеры базы (см. asb/schema.py).
     """
 
     __tablename__ = "audit_log"
@@ -114,4 +113,43 @@ class AuditLog(db.Model):
             "entity_id": self.entity_id,
             "details": self.details,
             "ip": self.ip,
+        }
+
+
+class FiscalReceipt(db.Model):
+    """Очередь и журнал фискальных чеков.
+
+    Чек нельзя потерять: интернет или касса могут отвалиться в момент продажи,
+    поэтому чек сначала сохраняется со статусом `pending`, а отправляется фоновым
+    обработчиком с повторами. Статусы: pending / sent / failed / skipped.
+    """
+
+    __tablename__ = "fiscal_receipt"
+
+    id = db.Column(db.Integer, primary_key=True)
+    order_id = db.Column(db.Integer, db.ForeignKey("order.id"), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.now, index=True)
+    sent_at = db.Column(db.DateTime, nullable=True)
+    status = db.Column(db.String(20), default="pending", index=True)
+    provider = db.Column(db.String(30), default="")
+    attempts = db.Column(db.Integer, default=0)
+    amount = db.Column(db.Float, default=0)
+    payload = db.Column(db.Text, default="")
+    fiscal_sign = db.Column(db.String(50), default="")
+    provider_receipt_id = db.Column(db.String(100), default="")
+    last_error = db.Column(db.String(500), default="")
+
+    def as_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "order_id": self.order_id,
+            "created_at": self.created_at.strftime("%d.%m.%Y %H:%M") if self.created_at else "",
+            "sent_at": self.sent_at.strftime("%d.%m.%Y %H:%M") if self.sent_at else "",
+            "status": self.status,
+            "provider": self.provider,
+            "attempts": self.attempts,
+            "amount": self.amount,
+            "fiscal_sign": self.fiscal_sign,
+            "provider_receipt_id": self.provider_receipt_id,
+            "last_error": self.last_error,
         }

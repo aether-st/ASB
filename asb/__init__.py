@@ -23,10 +23,11 @@ from .schema import init_db
 from .security import LoginRateLimiter, register_security
 from .services.backup import rotate_backups, start_backup_scheduler, write_backup_file
 from .services.licensing import LicenseService
+from .services.receipts import start_receipt_scheduler
 
 log = logging.getLogger("asb")
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 MAX_UPLOAD_BYTES = 32 * 1024 * 1024  # JSON-бэкап базы
 
@@ -99,9 +100,9 @@ def create_app(
         max(10, config.login_max_tries * 4), config.login_lock_minutes
     )
 
-    from .blueprints import admin, auth, finance, licensing, orders, pages, products
+    from .blueprints import admin, auth, finance, licensing, orders, pages, payments, products
 
-    for module in (auth, licensing, pages, products, orders, finance, admin):
+    for module in (auth, licensing, pages, products, orders, finance, admin, payments):
         app.register_blueprint(module.bp)
 
     @app.context_processor
@@ -126,6 +127,9 @@ def create_app(
         start_background = not testing
     if start_background:
         app.extensions["asb_backup_scheduler"] = start_backup_scheduler(app, config)
+        app.extensions["asb_receipt_scheduler"] = start_receipt_scheduler(
+            app, config.receipt_interval_seconds
+        )
     else:
         write_backup_file(config)
         rotate_backups(config)

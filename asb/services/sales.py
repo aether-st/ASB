@@ -84,6 +84,13 @@ def create_order(payload: dict, username: str) -> Order:
     db.session.commit()
     record_audit("order_create", entity="order", entity_id=order.id,
                  details=f"{client}, {order.total:g} ₽, оплата: {payment}, позиций: {len(items)}")
+    # Фискальный чек: в режиме облачной кассы ставим в очередь (продажа ждать кассу не должна).
+    try:
+        from . import receipts as receipts_service
+
+        receipts_service.enqueue_for_order(order)
+    except Exception as exc:
+        log.error("Не удалось поставить чек в очередь для заказа #%s: %s", order.id, exc)
     log.info("Создан заказ #%s на сумму %s (оплата: %s)", order.id, order.total, payment)
     return order
 

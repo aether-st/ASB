@@ -17,7 +17,7 @@ from .models import Account
 
 log = logging.getLogger("asb.schema")
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 # (таблица, колонка, DDL) — колонки, добавленные после первых релизов
 LEGACY_COLUMNS = (
