@@ -50,11 +50,11 @@ function render(){
   const q=document.getElementById('search').value.toLowerCase();
   const f=orders.filter(o=>o.client.toLowerCase().includes(q));
   document.getElementById('tbody').innerHTML=f.length?f.map(o=>`<tr>
-    <td>#${o.id}</td><td style="color:var(--muted)">${o.date}</td><td><b>${o.client}</b></td>
-    <td style="color:var(--muted);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${o.items.map(i=>i.name+' ×'+i.qty).join(', ')}</td>
+    <td>#${o.id}</td><td style="color:var(--muted)">${esc(o.date)}</td><td><b>${esc(o.client)}</b></td>
+    <td style="color:var(--muted);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(o.items.map(i=>i.name+' ×'+i.qty).join(', '))}</td>
     <td style="color:var(--muted)">${payRu[o.payment]||o.payment}</td>
     <td>${fmt(o.total)}</td><td style="color:var(--green)">${fmt(o.profit)}</td>
-    <td style="color:var(--muted)">${o.created_by || '—'}</td>
+    <td style="color:var(--muted)">${esc(o.created_by) || '—'}</td>
     <td><span class="badge ${o.status}">${statusRu[o.status]}</span></td>
     <td style="text-align:right">${o.status==='new'?`
       <button class="btn-secondary btn-sm" onclick="setStatus(${o.id},'done')" title="выполнен">✅</button>
@@ -71,7 +71,7 @@ function closeOrder(){document.getElementById('order-modal').classList.remove('a
 function addLine(){
   if(!products.length){showToast('сначала добавь товары','error');return}
   const div=document.createElement('div');div.className='order-line';
-  div.innerHTML=`<select onchange="recalc()">${products.map(p=>`<option value="${p.id}" data-price="${p.price}">${p.name} (ост: ${p.stock})</option>`).join('')}</select>
+  div.innerHTML=`<select onchange="recalc()">${products.map(p=>`<option value="${p.id}" data-price="${p.price}">${esc(p.name)} (ост: ${p.stock})</option>`).join('')}</select>
   <input type="number" value="1" min="1" oninput="recalc()">
   <button class="btn-danger btn-sm" onclick="this.parentElement.remove();recalc()">✕</button>`;
   document.getElementById('lines').appendChild(div);

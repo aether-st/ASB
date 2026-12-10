@@ -113,12 +113,12 @@ function renderTx(){
     return true;
   });
   document.getElementById('tx-body').innerHTML=f.length?f.map(t=>`<tr>
-    <td style="color:var(--muted)">${t.date}</td>
-    <td><b>${t.account}</b></td>
+    <td style="color:var(--muted)">${esc(t.date)}</td>
+    <td><b>${esc(t.account)}</b></td>
     <td class="${t.type==='in'?'type-in':'type-out'}">${t.type==='in'?'приход':'расход'}</td>
     <td><b class="${t.type==='in'?'type-in':'type-out'}">${t.type==='in'?'+':'-'}${fmt(t.amount)}</b></td>
-    <td>${t.category||'—'}</td>
-    <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${(t.note||'').replace(/"/g,'&quot;')}">${t.note||'—'}</td>
+    <td>${esc(t.category)||'—'}</td>
+    <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escAttr(t.note||'')}">${esc(t.note)||'—'}</td>
     <td style="text-align:right">${t.order_id?'<span style="color:var(--muted);font-size:.8em">авто</span>':`<button class="btn-danger btn-sm" onclick="delTx(${t.id})">✕</button>`}</td>
   </tr>`).join(''):'<tr><td colspan="7"><div class="empty">операций пока нет</div></td></tr>';
 }

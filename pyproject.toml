@@ -1,0 +1,30 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q --strict-markers"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+# Старые примеры и сборочный скрипт оставлены как есть (не переписываем «примеры»)
+exclude = ["licensing.py", "admin_keygen.py", "printer.py", "build.py", ".venv", "dist", "build"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "BLE", "C4", "RUF", "S"]
+ignore = [
+    "S101",   # assert в тестах
+    "S105", "S106", "S107",  # «возможный пароль» в строках — у нас пароли из .env
+    "BLE001", # широкий except: осознанно в местах, где ошибка не должна ломать запрос
+    "RUF001", "RUF002", "RUF003",  # кириллица в текстах: код и интерфейс русскоязычные
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S105", "S106", "S108", "S311"]  # random с фиксированным зерном — это фаззинг, не криптография
+
+[tool.coverage.run]
+source = ["asb"]
+omit = ["asb/blueprints/*"]
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv", "build", "dist"]

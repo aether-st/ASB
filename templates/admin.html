@@ -23,28 +23,79 @@
       <input type="file" accept=".json" hidden onchange="restore(this)">
     </label>
   </div>
-  <p style="color:var(--muted);font-size:.85em;margin-top:10px">Восстановление заменит ВСЕ товары и заказы!</p>
+  <p style="color:var(--muted);font-size:.85em;margin-top:10px">Восстановление заменит ВСЕ товары и заказы (журнал регистрации сохраняется).</p>
+</div>
+
+<div class="card">
+  <h3>Журнал регистрации</h3>
+  <p style="color:var(--muted);font-size:.85em;margin-top:6px">
+    Кто, когда и что сделал. Записи журнала неизменяемы: их нельзя отредактировать или удалить.
+  </p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">
+    <input type="text" id="j-user" placeholder="пользователь"
+           style="padding:10px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text)">
+    <input type="text" id="j-action" placeholder="действие: order_cancel, product_update…"
+           style="padding:10px;min-width:260px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text)">
+    <button class="btn-secondary" onclick="loadJournal()">Показать</button>
+    <button class="btn-secondary" onclick="location.href='/api/audit/export'">CSV для проверки</button>
+  </div>
+  <div style="overflow:auto;max-height:380px">
+    <table>
+      <thead><tr><th>Дата</th><th>Кто</th><th>Действие</th><th>Объект</th><th>Детали</th></tr></thead>
+      <tbody id="journal-body"></tbody>
+    </table>
+  </div>
 </div>
 
 {% endblock %}
 {% block scripts %}
 <script>
+const ACTION_RU = {
+  login: 'вход', logout: 'выход',
+  order_create: 'продажа', order_cancel: 'отмена заказа', order_restore: 'возврат заказа',
+  order_status: 'смена статуса заказа',
+  product_create: 'новый товар', product_update: 'правка товара', product_delete: 'удаление товара',
+  purchase: 'закупка',
+  finance_tx: 'операция по кассе', finance_tx_delete: 'удаление операции',
+  user_create: 'создан пользователь', user_delete: 'удалён пользователь',
+  backup: 'бэкап данных', restore: 'восстановление базы', license_activate: 'активация лицензии'
+};
+
+async function loadJournal() {
+  const params = new URLSearchParams();
+  const user = document.getElementById('j-user').value.trim();
+  const action = document.getElementById('j-action').value.trim();
+  if (user) params.set('username', user);
+  if (action) params.set('action', action);
+  const rows = await (await fetch('/api/audit?' + params.toString())).json();
+  document.getElementById('journal-body').innerHTML = rows.length ? rows.map(r => `
+    <tr>
+      <td style="color:var(--muted);white-space:nowrap">${esc(r.created_at)}</td>
+      <td><b>${esc(r.username) || '—'}</b></td>
+      <td>${esc(ACTION_RU[r.action] || r.action)}</td>
+      <td style="color:var(--muted)">${esc(r.entity)}${r.entity_id ? ' #' + esc(r.entity_id) : ''}</td>
+      <td style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
+          title="${escAttr(r.details)}">${esc(r.details) || '—'}</td>
+    </tr>`).join('') : '<tr><td colspan="5"><div class="empty">записей нет</div></td></tr>';
+}
+
 async function load() {
   const users = await (await fetch('/api/users')).json();
   document.getElementById('users-table').innerHTML = users.map(u => `
     <tr>
-      <td><b>${u.username}</b></td>
-      <td><span class="badge ${u.role === 'director' ? 'done' : 'new'}">${u.role}</span></td>
+      <td><b>${esc(u.username)}</b></td>
+      <td><span class="badge ${u.role === 'director' ? 'done' : 'new'}">${esc(u.role)}</span></td>
       <td style="text-align:right">
-        ${u.username !== 'director' ? `<button class="btn-danger btn-sm" onclick="delUser('${u.username}')">Удалить</button>` : ''}
+        ${u.username !== 'director' ? `<button class="btn-danger btn-sm" data-user="${escAttr(u.username)}" onclick="delUser(this.dataset.user)">Удалить</button>` : ''}
       </td>
     </tr>
   `).join('');
+  loadJournal();
 }
 
 async function delUser(username) {
   if (!confirm('Удалить пользователя ' + username + '?')) return;
-  const r = await fetch('/api/users/' + username, { method: 'DELETE' });
+  const r = await fetch('/api/users/' + encodeURIComponent(username), { method: 'DELETE' });
   if (r.ok) { showToast('Пользователь удален'); load(); }
   else showToast((await r.json()).error, 'error');
 }
