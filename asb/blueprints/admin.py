@@ -10,7 +10,7 @@ from io import BytesIO
 from flask import Blueprint, jsonify, request, send_file
 
 from ..models import AuditLog
-from ..runtime import settings
+from ..runtime import json_body, settings
 from ..security import director_required, login_required, record_audit
 from ..services import backup as backup_service
 from ..services import users as users_service
@@ -34,6 +34,41 @@ def api_users_delete(username: str):
         return jsonify({"error": "пользователь не найден"}), 404
     record_audit("user_delete", entity="user", entity_id=username)
     log.info("Удалён пользователь: %s", username)
+    return jsonify({"ok": True})
+
+
+@bp.route("/api/users/<username>/role", methods=["PUT"])
+@login_required
+@director_required
+def api_users_role(username: str):
+    """Выдать или снять права директора. Только действующий директор."""
+    payload = json_body()
+    try:
+        result = users_service.change_role(settings(), username, str(payload.get("role") or ""))
+    except LookupError as exc:
+        return jsonify({"error": str(exc)}), 404
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    if result["changed"]:
+        record_audit("user_role", entity="user", entity_id=username, details=f"роль: {result['role']}")
+        log.info("Роль пользователя %s изменена на %s", username, result["role"])
+    return jsonify({"ok": True, "role": result["role"]})
+
+
+@bp.route("/api/users/<username>/password", methods=["PUT"])
+@login_required
+@director_required
+def api_users_password(username: str):
+    """Сменить пароль пользователя (директор может помочь сотруднику со входом)."""
+    payload = json_body()
+    try:
+        users_service.set_password(settings(), username, str(payload.get("password") or ""))
+    except LookupError as exc:
+        return jsonify({"error": str(exc)}), 404
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    record_audit("user_password", entity="user", entity_id=username)
+    log.info("Пароль пользователя %s изменён директором", username)
     return jsonify({"ok": True})
 
 

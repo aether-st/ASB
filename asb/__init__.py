@@ -26,7 +26,7 @@ from .services.licensing import LicenseService
 
 log = logging.getLogger("asb")
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 MAX_UPLOAD_BYTES = 32 * 1024 * 1024  # JSON-бэкап базы
 
