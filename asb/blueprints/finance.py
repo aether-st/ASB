@@ -6,10 +6,12 @@ import logging
 from datetime import datetime
 from io import BytesIO
 
-from flask import Blueprint, jsonify, request, send_file
+from flask import Blueprint, jsonify, send_file
 
+from ..runtime import json_body
 from ..security import director_required, login_required
 from ..services import finance as finance_service
+from ..validation import parse_path_id
 
 log = logging.getLogger("asb.api.finance")
 bp = Blueprint("finance", __name__)
@@ -33,7 +35,7 @@ def api_finance_tx():
 @login_required
 @director_required
 def api_finance_tx_add():
-    tx = finance_service.add_tx(request.get_json(silent=True) or {})
+    tx = finance_service.add_tx(json_body())
     return jsonify({"ok": True, "id": tx.id})
 
 
@@ -41,7 +43,7 @@ def api_finance_tx_add():
 @login_required
 @director_required
 def api_finance_tx_del(tid: int):
-    finance_service.delete_tx(tid)
+    finance_service.delete_tx(parse_path_id(tid))
     return jsonify({"ok": True})
 
 

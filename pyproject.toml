@@ -20,7 +20,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["S105", "S106", "S108"]
+"tests/*" = ["S105", "S106", "S108", "S311"]  # random с фиксированным зерном — это фаззинг, не криптография
 
 [tool.coverage.run]
 source = ["asb"]

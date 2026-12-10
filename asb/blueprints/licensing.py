@@ -9,7 +9,7 @@ import requests
 from flask import Blueprint, jsonify, redirect, render_template, request, url_for
 
 from ..licensing.tokens import LicenseError
-from ..runtime import license_service, settings
+from ..runtime import json_body, license_service, settings
 from ..security import record_audit
 
 log = logging.getLogger("asb.licensing")
@@ -35,7 +35,7 @@ def activate_page():
 
 @bp.route("/api/activate", methods=["POST"])
 def api_activate():
-    payload = request.get_json(silent=True) or {}
+    payload = json_body()
     token = str(payload.get("key") or "").strip()
     try:
         result = license_service().activate(token)
@@ -55,9 +55,10 @@ def get_machine_code():
 def create_payment():
     config = settings()
     if not config.yookassa_shop_id or not config.yookassa_secret_key:
-        return jsonify({"error": "ЮKassa не настроена"}), 500
+        # 503: сервис не настроен — это не сбой обработчика и не ошибка клиента
+        return jsonify({"error": "ЮKassa не настроена"}), 503
 
-    payload = request.get_json(silent=True) or {}
+    payload = json_body()
     tariff = str(payload.get("tariff") or "month")
     amount = TARIFFS.get(tariff, TARIFFS["month"])
     body = {

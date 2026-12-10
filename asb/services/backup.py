@@ -92,6 +92,12 @@ def _as_datetime(value: object, field: str) -> datetime:
         raise ValidationError(f"{field}: неверная дата") from None
 
 
+def _require_dicts(items: list, field: str) -> None:
+    """Каждый элемент списка должен быть объектом (найдено фаззингом: [1,2,3] давал 500)."""
+    if not all(isinstance(item, dict) for item in items):
+        raise ValidationError(f"не бэкап ASB: {field} содержит не объекты")
+
+
 def restore(payload: object) -> None:
     """Полностью заменить данные содержимым бэкапа. Всё проверяется до записи."""
     if not isinstance(payload, dict) or "products" not in payload:
@@ -102,6 +108,10 @@ def restore(payload: object) -> None:
     cash_tx = payload.get("cash_tx") or []
     if not all(isinstance(x, list) for x in (products, accounts, orders, cash_tx)):
         raise ValidationError("не бэкап ASB")
+    _require_dicts(products, "товары")
+    _require_dicts(accounts, "счета")
+    _require_dicts(orders, "заказы")
+    _require_dicts(cash_tx, "операции")
 
     clean_products = [
         {
@@ -129,6 +139,7 @@ def restore(payload: object) -> None:
         items = order.get("items") or []
         if not isinstance(items, list):
             raise ValidationError("не бэкап ASB")
+        _require_dicts(items, "позиции заказа")
         clean_orders.append(
             {
                 "id": parse_int(order.get("id"), "id заказа", min_value=1),

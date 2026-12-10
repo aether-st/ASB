@@ -10,10 +10,28 @@ import math
 
 MAX_MONEY = 1_000_000_000.0
 MAX_QTY = 1_000_000
+MAX_ID = 2**31 - 1
 
 
 class ValidationError(ValueError):
     """Некорректные данные от клиента (HTTP 400)."""
+
+
+def parse_path_id(value: object, field: str = "id") -> int:
+    """Идентификатор из URL.
+
+    Экстремально большие числа (например, ``/api/products/99999999999999999999``)
+    раньше доходили до SQLite и роняли запрос переполнением — теперь это 404.
+    """
+    from werkzeug.exceptions import NotFound
+
+    try:
+        number = int(str(value).strip())
+    except (TypeError, ValueError):
+        raise NotFound() from None
+    if not 1 <= number <= MAX_ID:
+        raise NotFound()
+    return number
 
 
 def parse_str(

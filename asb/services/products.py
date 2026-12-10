@@ -11,7 +11,7 @@ import requests
 from ..extensions import db
 from ..models import CashTx, OrderItem, Product
 from ..security import record_audit
-from ..validation import ValidationError, parse_int, parse_money, parse_str
+from ..validation import MAX_ID, ValidationError, parse_int, parse_money, parse_str
 from .finance import account_by_name
 
 log = logging.getLogger("asb.products")
@@ -132,7 +132,8 @@ def delete_product(product_id: int) -> str:
 
 def purchase(payload: dict) -> dict:
     """Приход товара. Деньги списываются только если указана закупочная цена."""
-    product = Product.query.get(payload.get("product_id"))
+    product_id = parse_int(payload.get("product_id"), "товар", min_value=1, max_value=MAX_ID)
+    product = Product.query.get(product_id)
     if not product:
         raise ValidationError("товар не найден")
     qty = parse_int(payload.get("qty"), "количество", min_value=1)

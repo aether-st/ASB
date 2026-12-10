@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import logging
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify
 
-from ..runtime import is_director
+from ..runtime import is_director, json_body
 from ..security import director_required, login_required
 from ..services import products as products_service
+from ..validation import parse_path_id
 
 log = logging.getLogger("asb.api.products")
 bp = Blueprint("products", __name__)
@@ -39,7 +40,7 @@ def api_lookup(code: str):
 @login_required
 @director_required
 def api_product_add():
-    product = products_service.create_product(request.get_json(silent=True) or {})
+    product = products_service.create_product(json_body())
     return jsonify({"ok": True, "id": product.id})
 
 
@@ -47,7 +48,7 @@ def api_product_add():
 @login_required
 @director_required
 def api_product_edit(pid: int):
-    products_service.update_product(pid, request.get_json(silent=True) or {})
+    products_service.update_product(parse_path_id(pid), json_body())
     return jsonify({"ok": True})
 
 
@@ -55,7 +56,7 @@ def api_product_edit(pid: int):
 @login_required
 @director_required
 def api_product_del(pid: int):
-    products_service.delete_product(pid)
+    products_service.delete_product(parse_path_id(pid))
     return jsonify({"ok": True})
 
 
@@ -63,4 +64,4 @@ def api_product_del(pid: int):
 @login_required
 @director_required
 def api_purchase():
-    return jsonify(products_service.purchase(request.get_json(silent=True) or {}))
+    return jsonify(products_service.purchase(json_body()))

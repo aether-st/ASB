@@ -125,6 +125,7 @@ class Settings:
     login_max_tries: int = 5
     login_lock_minutes: int = 15
     session_days: int = 14
+    session_cookie_secure: bool = False
     allow_insecure_dev: bool = False
 
     # сервер и данные
@@ -241,6 +242,7 @@ def load_settings(
         login_max_tries=_as_int(os.getenv("ASB_LOGIN_MAX_TRIES"), 5),
         login_lock_minutes=_as_int(os.getenv("ASB_LOGIN_LOCK_MINUTES"), 15),
         session_days=_as_int(os.getenv("ASB_SESSION_DAYS"), 14),
+        session_cookie_secure=_as_bool(os.getenv("ASB_SESSION_COOKIE_SECURE"), False),
         allow_insecure_dev=_as_bool(os.getenv("ASB_ALLOW_INSECURE_DEV"), False),
         host=os.getenv("ASB_HOST", "127.0.0.1").strip() or "127.0.0.1",
         port=_as_int(os.getenv("ASB_PORT"), 5000),

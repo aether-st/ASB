@@ -71,6 +71,7 @@ def create_app(
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=config.session_cookie_secure,
         PERMANENT_SESSION_LIFETIME=timedelta(days=config.session_days),
         MAX_CONTENT_LENGTH=MAX_UPLOAD_BYTES,
         TESTING=testing,

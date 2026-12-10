@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import logging
 
-from flask import Blueprint, jsonify, redirect, render_template, request, session, url_for
+from flask import Blueprint, jsonify, redirect, render_template, session, url_for
 from werkzeug.security import check_password_hash
 
-from ..runtime import license_service, settings
+from ..runtime import json_body, license_service, settings
 from ..security import client_ip, limiter, login_key, record_audit
 from ..services import users as users_service
 from ..validation import ValidationError, parse_str
@@ -40,7 +40,7 @@ def register_page():
 
 @bp.route("/api/auth/login", methods=["POST"])
 def do_login():
-    payload = request.get_json(silent=True) or {}
+    payload = json_body()
     username = str(payload.get("username") or "").strip()
     password = payload.get("password") or ""
 
@@ -68,7 +68,7 @@ def do_login():
 
 @bp.route("/api/auth/register", methods=["POST"])
 def do_register():
-    payload = request.get_json(silent=True) or {}
+    payload = json_body()
     password = payload.get("password") or ""
     requested_role = str(payload.get("role") or "staff").strip()
     creator_is_director = session.get("role") == "director"

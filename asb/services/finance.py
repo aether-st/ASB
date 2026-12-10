@@ -9,7 +9,7 @@ from io import StringIO
 from ..extensions import db
 from ..models import Account, CashTx
 from ..security import record_audit
-from ..validation import parse_choice, parse_money, parse_str
+from ..validation import MAX_ID, parse_choice, parse_int, parse_money, parse_str
 
 log = logging.getLogger("asb.finance")
 
@@ -66,7 +66,8 @@ def list_tx(limit: int = 300) -> list[dict]:
 
 
 def add_tx(payload: dict) -> CashTx:
-    account = Account.query.get(payload.get("account_id"))
+    account_id = parse_int(payload.get("account_id"), "счёт", min_value=1, max_value=MAX_ID)
+    account = Account.query.get(account_id)
     if not account:
         raise ValueError("неверные данные")
     tx_type = parse_choice(payload.get("type"), "тип", TX_TYPES)

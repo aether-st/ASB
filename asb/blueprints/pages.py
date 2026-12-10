@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, render_template
+from flask import Blueprint, abort, render_template, session
 
 from ..models import Order
 from ..runtime import is_director, license_service
-from ..security import director_required, login_required
+from ..security import director_required, login_required, record_audit
+from ..validation import parse_path_id
 
 bp = Blueprint("pages", __name__)
 
@@ -52,7 +53,11 @@ def admin_page():
 @bp.route("/receipt/<int:order_id>")
 @login_required
 def receipt_page(order_id: int):
-    order = Order.query.get_or_404(order_id)
+    """Чек заказа. Продавец видит только свои чеки, директор — любые (аудит: был IDOR)."""
+    order = Order.query.get_or_404(parse_path_id(order_id))
+    if not is_director() and (order.created_by or "") != str(session.get("user_id", "")):
+        record_audit("receipt_denied", entity="order", entity_id=order_id, details="чужой чек")
+        abort(403)
     return render_template("receipt.html", order=order)
 
 

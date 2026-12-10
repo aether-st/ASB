@@ -23,3 +23,15 @@ def is_director() -> bool:
     from flask import session
 
     return session.get("role") == "director"
+
+
+def json_body() -> dict:
+    """Тело запроса как объект JSON.
+
+    Не-объект (строка, список, число) превращается в пустой словарь: дальше сработает
+    обычная валидация с понятным 400, а не AttributeError и 500 (найдено фаззингом).
+    """
+    from flask import request
+
+    payload = request.get_json(silent=True)
+    return payload if isinstance(payload, dict) else {}
