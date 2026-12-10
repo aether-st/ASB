@@ -19,6 +19,72 @@
 </div>
 
 <div class="card">
+  <h3>Оплата и касса</h3>
+  <p style="color:var(--muted);font-size:.85em;margin-top:6px">
+    Здесь подключается касса для фискальных чеков. Ничего программировать не нужно:
+    выберите режим, вставьте данные из личного кабинета кассы и нажмите «Проверить связь».
+  </p>
+  <div id="pay-status" style="margin:12px 0"></div>
+
+  <div class="form-group">
+    <label>Режим оплаты</label>
+    <select id="pay-mode" style="width:100%;padding:11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text)">
+      <option value="offline">Терминал сам по себе (без интеграции) — ничего настраивать не нужно</option>
+      <option value="cloud_kkt">Облачная касса по API — чеки уходят в ОФД автоматически</option>
+    </select>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px">
+    <div class="form-group"><label>Название организации / ИП</label>
+      <input id="pay-org-name" placeholder="ИП Иванов И.И."></div>
+    <div class="form-group"><label>ИНН (10 или 12 цифр)</label>
+      <input id="pay-org-inn" placeholder="770123456789"></div>
+    <div class="form-group"><label>Адрес установки кассы</label>
+      <input id="pay-org-address" placeholder="Москва, ул. Тестовая, 1"></div>
+    <div class="form-group"><label>Система налогообложения</label>
+      <select id="pay-tax"></select></div>
+    <div class="form-group"><label>Ставка НДС</label>
+      <select id="pay-vat"></select></div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:4px">
+    <div class="form-group"><label>Адрес API кассы</label>
+      <input id="pay-url" placeholder="https://.../api/v1/receipts"></div>
+    <div class="form-group"><label>Токен доступа</label>
+      <input id="pay-token" type="password" placeholder="оставьте пустым, чтобы не менять"></div>
+    <div class="form-group"><label>Логин кабинета кассы (если нужен)</label>
+      <input id="pay-login" placeholder="необязательно"></div>
+    <div class="form-group"><label>Пароль кабинета кассы (если нужен)</label>
+      <input id="pay-password" type="password" placeholder="оставьте пустым, чтобы не менять"></div>
+  </div>
+  <label style="display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.85em">
+    <input type="checkbox" id="pay-test-mode" style="width:auto"> Тестовый режим кассы (чеки в тестовый контур, не в ОФД)
+  </label>
+
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+    <button class="btn-primary" onclick="savePayments()">Сохранить</button>
+    <button class="btn-secondary" onclick="checkPayments()">Проверить связь</button>
+    <button class="btn-secondary" onclick="testReceipt()">Отправить тестовый чек</button>
+  </div>
+  <p id="pay-hint" style="color:var(--muted);font-size:.8em;margin-top:10px"></p>
+</div>
+
+<div class="card">
+  <h3>Чеки в ОФД</h3>
+  <div id="receipts-queue" style="color:var(--muted);font-size:.85em;margin:6px 0 12px"></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+    <button class="btn-secondary" onclick="processQueue()">Отправить очередь сейчас</button>
+    <button class="btn-secondary" onclick="loadReceipts()">Обновить</button>
+  </div>
+  <div style="overflow:auto;max-height:300px">
+    <table>
+      <thead><tr><th>Когда</th><th>Заказ</th><th>Сумма</th><th>Статус</th><th>ФПД / ошибка</th><th></th></tr></thead>
+      <tbody id="receipts-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
   <h3>Данные (Бэкап)</h3>
   <div style="display:flex;gap:10px;flex-wrap:wrap">
     <button class="btn-secondary" onclick="location.href='/api/backup'">Скачать JSON бэкап</button>
@@ -84,8 +150,7 @@ async function loadJournal() {
 }
 
 async function load() {
-  const users = await (await fetch('/api/users')).json();
-  document.getElementById('users-table').innerHTML = users.map(u => `
+  const users = await (await fetch('/api/users')).json();  document.getElementById('users-table').innerHTML = users.map(u => `
     <tr>
       <td><b>${esc(u.username)}</b></td>
       <td><span class="badge ${u.role === 'director' ? 'done' : 'new'}">${u.role === 'director' ? 'директор' : 'продавец'}</span></td>
@@ -150,6 +215,127 @@ async function restore(input) {
   input.value = '';
 }
 
+// ===== Оплата и касса: самоподключение =====
+function fillSelect(id, options, current) {
+  // options: [[значение, подпись], ...] — порядок из сервера, без сортировки по алфавиту
+  const select = document.getElementById(id);
+  select.innerHTML = (options || [])
+    .map(([value, title]) => `<option value="${value}" ${value === current ? 'selected' : ''}>${esc(title)}</option>`)
+    .join('');
+}
+
+async function loadPayments() {
+  const r = await fetch('/api/settings/payments');
+  if (!r.ok) return;
+  const d = await r.json();
+  fillSelect('pay-mode', d.mode_options, d.payment_mode);
+  fillSelect('pay-tax', d.tax_options, d.tax_system);
+  fillSelect('pay-vat', d.vat_options, d.vat_default);
+  document.getElementById('pay-org-name').value = d.org_name || '';
+  document.getElementById('pay-org-inn').value = d.org_inn || '';
+  document.getElementById('pay-org-address').value = d.org_address || '';
+  document.getElementById('pay-url').value = d.kkt_url || '';
+  document.getElementById('pay-login').value = d.kkt_login || '';
+  document.getElementById('pay-test-mode').checked = !!d.kkt_test_mode;
+  document.getElementById('pay-token').placeholder = d.kkt_token_set ? 'уже задан (' + d.kkt_token_hint + '), оставьте пустым' : 'вставьте токен из кабинета кассы';
+  document.getElementById('pay-password').placeholder = d.kkt_password_set ? 'уже задан (' + d.kkt_password_hint + '), оставьте пустым' : 'необязательно';
+  document.getElementById('pay-hint').innerHTML = Object.entries(d.help).slice(0, 4)
+    .map(([key, text]) => `• <b>${esc(key)}</b> — ${esc(text)}`).join('<br>');
+
+  const box = document.getElementById('pay-status');
+  const ok = d.review && d.review[0];
+  const message = (d.review && d.review[1]) || '';
+  const missing = (d.missing_for_receipts || []).length
+    ? '<br>Не хватает: ' + esc(d.missing_for_receipts.join(', ')) : '';
+  box.innerHTML = `<div style="padding:12px;border-radius:10px;border:1px solid var(--border);
+      background:${ok ? 'var(--green-bg)' : 'var(--yellow-bg)'}">
+      <b>${ok ? '✅' : '⚠️'} ${esc(d.mode_titles[d.payment_mode] || d.payment_mode)}</b>
+      <div style="font-size:.85em;color:var(--muted);margin-top:4px">${esc(message)}${missing}</div>
+    </div>`;
+}
+
+function paymentPayload() {
+  return {
+    payment_mode: document.getElementById('pay-mode').value,
+    org_name: document.getElementById('pay-org-name').value.trim(),
+    org_inn: document.getElementById('pay-org-inn').value.trim(),
+    org_address: document.getElementById('pay-org-address').value.trim(),
+    tax_system: document.getElementById('pay-tax').value,
+    vat_default: document.getElementById('pay-vat').value,
+    kkt_url: document.getElementById('pay-url').value.trim(),
+    kkt_token: document.getElementById('pay-token').value.trim(),
+    kkt_login: document.getElementById('pay-login').value.trim(),
+    kkt_password: document.getElementById('pay-password').value.trim(),
+    kkt_test_mode: document.getElementById('pay-test-mode').checked
+  };
+}
+
+async function savePayments() {
+  const r = await fetch('/api/settings/payments', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(paymentPayload())
+  });
+  if (r.ok) {
+    const d = await r.json();
+    showToast('Настройки сохранены. ' + ((d.check && d.check[1]) || ''));
+    document.getElementById('pay-token').value = '';
+    document.getElementById('pay-password').value = '';
+    loadPayments();
+  } else showToast((await r.json()).error, 'error');
+}
+
+async function checkPayments() {
+  const r = await fetch('/api/settings/payments/check', { method: 'POST' });
+  const d = await r.json();
+  showToast(d.message, d.ok ? 'success' : 'error');
+}
+
+async function testReceipt() {
+  if (!confirm('Отправить пробный чек? В боевом режиме это реальный фискальный документ.')) return;
+  const r = await fetch('/api/receipts/test', { method: 'POST' });
+  const d = await r.json();
+  if (r.ok && d.ok) showToast('Чек принят кассой' + (d.fiscal_sign ? ' (ФПД ' + d.fiscal_sign + ')' : ''));
+  else showToast(d.error || 'чек не принят', 'error');
+  loadReceipts();
+}
+
+async function loadReceipts() {
+  const r = await fetch('/api/receipts');
+  if (!r.ok) return;
+  const d = await r.json();
+  const q = d.queue || {};
+  document.getElementById('receipts-queue').textContent =
+    `Ждут отправки: ${q.pending || 0} · с ошибкой: ${q.failed || 0} · отправлено: ${q.sent || 0}`;
+  document.getElementById('receipts-body').innerHTML = (d.items || []).length ? d.items.map(item => `
+    <tr>
+      <td style="color:var(--muted);white-space:nowrap">${esc(item.created_at)}</td>
+      <td>${item.order_id ? '#' + item.order_id : 'проверка'}</td>
+      <td>${fmt(item.amount)}</td>
+      <td>${esc(item.status_title)}${item.attempts ? ` <span style="color:var(--muted)">(${item.attempts})</span>` : ''}</td>
+      <td style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
+          title="${escAttr(item.last_error)}">${item.fiscal_sign ? 'ФПД ' + esc(item.fiscal_sign) : esc(item.last_error) || '—'}</td>
+      <td style="text-align:right">${item.status === 'sent' ? '' :
+        `<button class="btn-secondary btn-sm" onclick="retryReceipt(${item.id})">Отправить</button>`}</td>
+    </tr>`).join('') : '<tr><td colspan="6"><div class="empty">чеков пока нет</div></td></tr>';
+}
+
+async function retryReceipt(id) {
+  const r = await fetch('/api/receipts/' + id + '/retry', { method: 'POST' });
+  const d = await r.json();
+  if (r.ok) showToast('Чек отправлен' + (d.fiscal_sign ? ' (ФПД ' + d.fiscal_sign + ')' : ''));
+  else showToast(d.error, 'error');
+  loadReceipts();
+}
+
+async function processQueue() {
+  const r = await fetch('/api/receipts/process', { method: 'POST' });
+  const d = await r.json();
+  if (r.ok) showToast(`Отправлено: ${d.summary.sent}, с ошибкой: ${d.summary.failed}`);
+  loadReceipts();
+}
+
 load();
+loadPayments();
+loadReceipts();
 </script>
 {% endblock %}

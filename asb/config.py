@@ -133,6 +133,7 @@ class Settings:
     port: int = 5000
     backup_interval_hours: int = 24
     backup_keep: int = 14
+    receipt_interval_seconds: int = 30
     log_level: str = "INFO"
 
     # надёжность БД (как в 1С: подтверждённые операции не теряются при падении)
@@ -247,6 +248,7 @@ def load_settings(
         host=os.getenv("ASB_HOST", "127.0.0.1").strip() or "127.0.0.1",
         port=_as_int(os.getenv("ASB_PORT"), 5000),
         backup_interval_hours=max(1, _as_int(os.getenv("ASB_BACKUP_INTERVAL_HOURS"), 24)),
+        receipt_interval_seconds=max(5, _as_int(os.getenv("ASB_RECEIPT_INTERVAL_SECONDS"), 30)),
         backup_keep=max(1, _as_int(os.getenv("ASB_BACKUP_KEEP"), 14)),
         log_level=os.getenv("ASB_LOG_LEVEL", "INFO").strip().upper() or "INFO",
         sqlite_synchronous=os.getenv("ASB_SQLITE_SYNCHRONOUS", "FULL").strip().upper() or "FULL",

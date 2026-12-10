@@ -21,6 +21,7 @@ from asb import create_app
 from asb.db_durability import journal_mode
 from asb.extensions import db as database
 from asb.models import AuditLog, Product
+from asb.schema import SCHEMA_VERSION
 
 # Схема прежних версий: без barcode, payment, profit, created_by и без audit_log.
 LEGACY_SCHEMA = """
@@ -141,7 +142,7 @@ def test_upgrade_keeps_data_schema_license_users_and_trial(settings):
     # 1) схема мигрирована: служебная версия, новые колонки, журнал и его защита
     with app.app_context():
         version = database.session.execute(text("SELECT version FROM schema_meta")).scalar()
-        assert version == 2
+        assert version == SCHEMA_VERSION
         columns = {
             row[1] for row in database.session.execute(text("PRAGMA table_info('order')")).fetchall()
         }
