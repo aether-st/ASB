@@ -157,7 +157,7 @@ def _read_macos_platform_uuid() -> str | None:
     if platform.system() != "Darwin":
         return None
     try:
-        completed = subprocess.run(
+        completed = subprocess.run(  # nosec B603 B607 - фиксированная системная команда без shell и внешних данных
             # ioreg ищется в PATH намеренно: это системная утилита macOS.
             ["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"],  # noqa: S607
             capture_output=True,
