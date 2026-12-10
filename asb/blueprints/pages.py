@@ -64,9 +64,12 @@ def receipt_page(order_id: int):
 @bp.route("/healthz")
 def healthz():
     """Простой признак жизни для сборки и сопровождения (в UI не отображается)."""
+    from .. import __version__
+
     state = license_service().state()
     return {
         "ok": True,
+        "version": __version__,
         "activated": bool(state["activated"]),
         "trial": bool(state["trial_active"]),
         "role": "director" if is_director() else None,
