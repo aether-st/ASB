@@ -239,7 +239,7 @@ async function loadPayments() {
   document.getElementById('pay-test-mode').checked = !!d.kkt_test_mode;
   document.getElementById('pay-token').placeholder = d.kkt_token_set ? 'уже задан (' + d.kkt_token_hint + '), оставьте пустым' : 'вставьте токен из кабинета кассы';
   document.getElementById('pay-password').placeholder = d.kkt_password_set ? 'уже задан (' + d.kkt_password_hint + '), оставьте пустым' : 'необязательно';
-  document.getElementById('pay-hint').innerHTML = Object.entries(d.help).slice(0, 4)
+  document.getElementById('pay-hint').innerHTML = (d.help || []).slice(0, 4)
     .map(([key, text]) => `• <b>${esc(key)}</b> — ${esc(text)}`).join('<br>');
 
   const box = document.getElementById('pay-status');

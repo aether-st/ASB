@@ -249,7 +249,8 @@ def test_offline_mode_does_not_send_but_explains(director):
     help_data = director.get("/api/settings/payments/help").get_json()
     assert help_data["payment_mode"] == "offline"
     assert "cloud_kkt" in help_data["mode_titles"]
-    assert help_data["help"]["kkt_url"]  # подсказка «где взять адрес API»
+    help_fields = dict(help_data["help"])  # пары «поле -> подсказка»
+    assert help_fields["kkt_url"]  # подсказка «где взять адрес API»
     # в режиме без интеграции ничего не «не хватает»: ИНН и реквизиты не нужны
     assert help_data["missing"] == []
 
