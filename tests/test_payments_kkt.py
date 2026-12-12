@@ -36,6 +36,7 @@ def _configure_cloud(director, monkeypatch, *, token="tok-123456", test_mode=Tru
         "/api/settings/payments",
         json={
             "payment_mode": "cloud_kkt",
+            "kkt_provider": "generic",
             "kkt_url": "https://kkt.example.org/api/v1/receipts",
             "kkt_token": token,
             "kkt_test_mode": test_mode,
@@ -142,7 +143,12 @@ def test_check_requires_requisites(director, monkeypatch):
     monkeypatch.setattr(payments_service.requests, "get", lambda *a, **k: FakeResponse(200, {"status": "ok"}))
     director.put(
         "/api/settings/payments",
-        json={"payment_mode": "cloud_kkt", "kkt_url": "https://kkt.example.org/receipts", "kkt_token": "t"},
+        json={
+            "payment_mode": "cloud_kkt",
+            "kkt_provider": "generic",
+            "kkt_url": "https://kkt.example.org/receipts",
+            "kkt_token": "t",
+        },
     )
     result = director.post("/api/settings/payments/check").get_json()
     assert result["ok"] is False

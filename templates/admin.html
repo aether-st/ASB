@@ -47,12 +47,27 @@
       <select id="pay-vat"></select></div>
   </div>
 
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:4px">
-    <div class="form-group"><label>Адрес API кассы</label>
-      <input id="pay-url" placeholder="https://.../api/v1/receipts"></div>
-    <div class="form-group"><label>Токен доступа</label>
+  <div class="form-group" style="margin-top:12px">
+    <label>Касса</label>
+    <select id="pay-provider" style="width:100%;padding:11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text)"></select>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px">
+    <div class="form-group" data-provider="atol"><label>Код группы АТОЛ Онлайн</label>
+      <input id="pay-group" placeholder="например, he1t2y3"></div>
+    <div class="form-group" data-provider="atol"><label>Токен АТОЛ Онлайн</label>
       <input id="pay-token" type="password" placeholder="оставьте пустым, чтобы не менять"></div>
-    <div class="form-group"><label>Логин кабинета кассы (если нужен)</label>
+    <div class="form-group" data-provider="yookassa"><label>shop_id ЮKassa</label>
+      <input id="pay-shop-id" placeholder="номер магазина"></div>
+    <div class="form-group" data-provider="yookassa"><label>Секретный ключ ЮKassa</label>
+      <input id="pay-secret" type="password" placeholder="оставьте пустым, чтобы не менять"></div>
+    <div class="form-group"><label>Контакт покупателя для чеков</label>
+      <input id="pay-contact" placeholder="check@example.ru или +79001234567"></div>
+    <div class="form-group" data-provider="generic"><label>Адрес API кассы</label>
+      <input id="pay-url" placeholder="https://.../api/v1/receipts"></div>
+    <div class="form-group" data-provider="generic"><label>Токен доступа</label>
+      <input id="pay-generic-token" type="password" placeholder="оставьте пустым, чтобы не менять"></div>
+    <div class="form-group" data-provider="generic"><label>Логин кабинета кассы (если нужен)</label>
       <input id="pay-login" placeholder="необязательно"></div>
     <div class="form-group"><label>Пароль кабинета кассы (если нужен)</label>
       <input id="pay-password" type="password" placeholder="оставьте пустым, чтобы не менять"></div>
@@ -229,13 +244,19 @@ async function loadPayments() {
   if (!r.ok) return;
   const d = await r.json();
   fillSelect('pay-mode', d.mode_options, d.payment_mode);
+  fillSelect('pay-provider', d.provider_options, d.kkt_provider);
   fillSelect('pay-tax', d.tax_options, d.tax_system);
   fillSelect('pay-vat', d.vat_options, d.vat_default);
   document.getElementById('pay-org-name').value = d.org_name || '';
   document.getElementById('pay-org-inn').value = d.org_inn || '';
   document.getElementById('pay-org-address').value = d.org_address || '';
   document.getElementById('pay-url').value = d.kkt_url || '';
+  document.getElementById('pay-group').value = d.kkt_group || '';
+  document.getElementById('pay-shop-id').value = d.kkt_shop_id || '';
+  document.getElementById('pay-contact').value = d.kkt_client_contact || '';
   document.getElementById('pay-login').value = d.kkt_login || '';
+  document.getElementById('pay-secret').placeholder = d.kkt_secret_key_set ? 'уже задан (' + d.kkt_secret_key_hint + '), оставьте пустым' : 'секретный ключ из кабинета ЮKassa';
+  toggleProviderFields();
   document.getElementById('pay-test-mode').checked = !!d.kkt_test_mode;
   document.getElementById('pay-token').placeholder = d.kkt_token_set ? 'уже задан (' + d.kkt_token_hint + '), оставьте пустым' : 'вставьте токен из кабинета кассы';
   document.getElementById('pay-password').placeholder = d.kkt_password_set ? 'уже задан (' + d.kkt_password_hint + '), оставьте пустым' : 'необязательно';
@@ -254,16 +275,32 @@ async function loadPayments() {
     </div>`;
 }
 
+function toggleProviderFields() {
+  // поля показываем только для выбранной кассы, чтобы не пугать лишними вопросами
+  const provider = document.getElementById('pay-provider').value;
+  const cloud = document.getElementById('pay-mode').value === 'cloud_kkt';
+  document.querySelectorAll('[data-provider]').forEach(node => {
+    node.style.display = (cloud && node.dataset.provider === provider) ? '' : 'none';
+  });
+}
+
 function paymentPayload() {
+  const genericToken = document.getElementById('pay-generic-token').value.trim();
+  const profileToken = document.getElementById('pay-token').value.trim();
   return {
     payment_mode: document.getElementById('pay-mode').value,
+    kkt_provider: document.getElementById('pay-provider').value,
+    kkt_group: document.getElementById('pay-group').value.trim(),
+    kkt_shop_id: document.getElementById('pay-shop-id').value.trim(),
+    kkt_secret_key: document.getElementById('pay-secret').value.trim(),
+    kkt_client_contact: document.getElementById('pay-contact').value.trim(),
     org_name: document.getElementById('pay-org-name').value.trim(),
     org_inn: document.getElementById('pay-org-inn').value.trim(),
     org_address: document.getElementById('pay-org-address').value.trim(),
     tax_system: document.getElementById('pay-tax').value,
     vat_default: document.getElementById('pay-vat').value,
     kkt_url: document.getElementById('pay-url').value.trim(),
-    kkt_token: document.getElementById('pay-token').value.trim(),
+    kkt_token: profileToken || genericToken,
     kkt_login: document.getElementById('pay-login').value.trim(),
     kkt_password: document.getElementById('pay-password').value.trim(),
     kkt_test_mode: document.getElementById('pay-test-mode').checked
@@ -279,6 +316,8 @@ async function savePayments() {
     const d = await r.json();
     showToast('Настройки сохранены. ' + ((d.check && d.check[1]) || ''));
     document.getElementById('pay-token').value = '';
+    document.getElementById('pay-generic-token').value = '';
+    document.getElementById('pay-secret').value = '';
     document.getElementById('pay-password').value = '';
     loadPayments();
   } else showToast((await r.json()).error, 'error');
@@ -333,6 +372,9 @@ async function processQueue() {
   if (r.ok) showToast(`Отправлено: ${d.summary.sent}, с ошибкой: ${d.summary.failed}`);
   loadReceipts();
 }
+
+document.getElementById('pay-mode').addEventListener('change', toggleProviderFields);
+document.getElementById('pay-provider').addEventListener('change', toggleProviderFields);
 
 load();
 loadPayments();

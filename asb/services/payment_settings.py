@@ -45,6 +45,10 @@ ENV_KEYS = (
     ("kkt_token", "ASB_KKT_TOKEN"),
     ("kkt_login", "ASB_KKT_LOGIN"),
     ("kkt_password", "ASB_KKT_PASSWORD"),
+    ("kkt_group", "ASB_KKT_GROUP"),
+    ("kkt_shop_id", "ASB_KKT_SHOP_ID"),
+    ("kkt_secret_key", "ASB_KKT_SECRET_KEY"),
+    ("kkt_client_contact", "ASB_KKT_CLIENT_CONTACT"),
     ("kkt_test_mode", "ASB_KKT_TEST_MODE"),
     ("org_name", "ASB_ORG_NAME"),
     ("org_inn", "ASB_ORG_INN"),
@@ -55,12 +59,17 @@ ENV_KEYS = (
 ENV_KEY = dict(ENV_KEYS)
 
 # Поля, которые нельзя показывать в открытом виде
-SECRET_FIELDS = ("kkt_token", "kkt_password")
+SECRET_FIELDS = ("kkt_token", "kkt_password", "kkt_secret_key")
 
 # Подсказки для интерфейса: пары «поле -> что делать», ключи не в словаре (см. выше).
 FIELDS_HELP = (
     ("payment_mode", "Как принимать оплату: терминал сам по себе или облачная касса по API."),
-    ("kkt_url", "Адрес API кассы из личного кабинета провайдера (например, https://.../v1/receipts)."),
+    ("kkt_provider", "Какая касса используется: АТОЛ Онлайн, ЮKassa или универсальный профиль."),
+    ("kkt_group", "Код группы АТОЛ Онлайн из личного кабинета (например, he1t2y3)."),
+    ("kkt_shop_id", "shop_id магазина ЮKassa (номер магазина из личного кабинета)."),
+    ("kkt_secret_key", "Секретный ключ ЮKassa. Хранится в .env, наружу не отдаётся."),
+    ("kkt_client_contact", "E-mail или телефон для чеков без покупателя: касса требует контакт в каждом чеке."),
+    ("kkt_url", "Адрес API кассы; для АТОЛ и ЮKassa можно оставить пустым — подставится стандартный."),
     ("kkt_token", "Токен доступа из личного кабинета кассы. Хранится в .env, наружу не отдаётся."),
     ("kkt_login", "Логин кабинета кассы (если провайдер использует логин и пароль)."),
     ("kkt_password", "Пароль кабинета кассы. Хранится в .env, наружу не отдаётся."),
@@ -73,7 +82,9 @@ FIELDS_HELP = (
 )
 
 PROVIDERS = {
-    "generic": "Универсальный HTTP-профиль (подходит большинству облачных касс)",
+    "atol": "АТОЛ Онлайн (облачная касса)",
+    "yookassa": "ЮKassa (чеки для налоговой)",
+    "generic": "Универсальный HTTP-профиль (другая облачная касса)",
 }
 
 
@@ -82,11 +93,15 @@ class PaymentSettings:
     """Настройки оплаты и фискализации."""
 
     payment_mode: str = "offline"
-    kkt_provider: str = "generic"
+    kkt_provider: str = "atol"
     kkt_url: str = ""
     kkt_token: str = ""
     kkt_login: str = ""
     kkt_password: str = ""
+    kkt_group: str = ""
+    kkt_shop_id: str = ""
+    kkt_secret_key: str = ""
+    kkt_client_contact: str = ""
     kkt_test_mode: bool = True
     org_name: str = ""
     org_inn: str = ""
@@ -96,7 +111,14 @@ class PaymentSettings:
 
     @property
     def cloud_kkt_configured(self) -> bool:
-        return self.payment_mode == "cloud_kkt" and bool(self.kkt_url and (self.kkt_token or self.kkt_login))
+        """Настроена ли выбранная касса (у каждого профиля свои обязательные поля)."""
+        if self.payment_mode != "cloud_kkt":
+            return False
+        if self.kkt_provider == "atol":
+            return bool(self.kkt_group and self.kkt_token)
+        if self.kkt_provider == "yookassa":
+            return bool(self.kkt_shop_id and self.kkt_secret_key)
+        return bool(self.kkt_url and (self.kkt_token or self.kkt_login))
 
     @property
     def receipt_ready(self) -> bool:
@@ -117,10 +139,23 @@ class PaymentSettings:
         if not self.org_inn:
             missing.append("ИНН")
         if self.payment_mode == "cloud_kkt":
-            if not self.kkt_url:
-                missing.append("адрес API кассы")
-            if not (self.kkt_token or self.kkt_login):
-                missing.append("токен доступа к кассе")
+            if self.kkt_provider == "atol":
+                if not self.kkt_group:
+                    missing.append("код группы АТОЛ")
+                if not self.kkt_token:
+                    missing.append("токен АТОЛ")
+            elif self.kkt_provider == "yookassa":
+                if not self.kkt_shop_id:
+                    missing.append("shop_id ЮKassa")
+                if not self.kkt_secret_key:
+                    missing.append("секретный ключ ЮKassa")
+            else:
+                if not self.kkt_url:
+                    missing.append("адрес API кассы")
+                if not (self.kkt_token or self.kkt_login):
+                    missing.append("токен доступа к кассе")
+            if self.kkt_provider in ("atol", "yookassa") and not self.kkt_client_contact:
+                missing.append("контакт покупателя для чеков")
         return missing
 
     def public(self) -> dict:
@@ -137,6 +172,7 @@ class PaymentSettings:
         data["tax_titles"] = TAX_SYSTEMS
         data["vat_rates"] = list(VAT_RATES)
         data["provider_titles"] = PROVIDERS
+        data["provider_options"] = [[value, title] for value, title in PROVIDERS.items()]
         # порядок вариантов для интерфейса: список пар, а не словарь (JSON сортирует ключи)
         data["mode_options"] = [[value, title] for value, title in PAYMENT_MODES.items()]
         data["tax_options"] = [[value, title] for value, title in TAX_SYSTEMS.items()]
@@ -164,11 +200,15 @@ def load_payment_settings(env_file: Path) -> PaymentSettings:
         vat = "none"
     return PaymentSettings(
         payment_mode=mode,
-        kkt_provider=values.get(ENV_KEY["kkt_provider"], "generic").strip() or "generic",
+        kkt_provider=values.get(ENV_KEY["kkt_provider"], "atol").strip() or "atol",
         kkt_url=values.get(ENV_KEY["kkt_url"], "").strip(),
         kkt_token=values.get(ENV_KEY["kkt_token"], "").strip(),
         kkt_login=values.get(ENV_KEY["kkt_login"], "").strip(),
         kkt_password=values.get(ENV_KEY["kkt_password"], "").strip(),
+        kkt_group=values.get(ENV_KEY["kkt_group"], "").strip(),
+        kkt_shop_id=values.get(ENV_KEY["kkt_shop_id"], "").strip(),
+        kkt_secret_key=values.get(ENV_KEY["kkt_secret_key"], "").strip(),
+        kkt_client_contact=values.get(ENV_KEY["kkt_client_contact"], "").strip(),
         kkt_test_mode=_as_bool(values.get(ENV_KEY["kkt_test_mode"]), True),
         org_name=values.get(ENV_KEY["org_name"], "").strip(),
         org_inn=values.get(ENV_KEY["org_inn"], "").strip(),
@@ -189,6 +229,9 @@ def save_payment_settings(env_file: Path, current: PaymentSettings, updates: dic
         "org_address",
         "tax_system",
         "vat_default",
+        "kkt_group",
+        "kkt_shop_id",
+        "kkt_client_contact",
     )
     bool_fields = {"kkt_test_mode"}
 

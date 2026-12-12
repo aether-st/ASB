@@ -27,7 +27,7 @@ from .services.receipts import start_receipt_scheduler
 
 log = logging.getLogger("asb")
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 
 MAX_UPLOAD_BYTES = 32 * 1024 * 1024  # JSON-бэкап базы
 
