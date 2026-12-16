@@ -38,6 +38,23 @@ NAME = "ASB"
 SEP = os.pathsep  # ':' на Unix, ';' на Windows
 
 
+def use_utf8_console() -> None:
+    """Переключить вывод в UTF-8.
+
+    На Windows консоль по умолчанию отдаёт cp1252/cp866, и печать эмодзи или «ёлочек»
+    падает с UnicodeEncodeError — в том числе при перенаправлении вывода в файл или
+    в лог сборки. Проверено Windows-сборкой в CI.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:  # pragma: no cover - очень старый интерпретатор
+            continue
+        try:
+            reconfigure(encoding="utf-8", errors="replace")
+        except (OSError, ValueError):  # pragma: no cover - поток уже закрыт/не поддерживает
+            pass
+
+
 def fail(message: str) -> None:
     print(f"❌ {message}")
     sys.exit(1)
@@ -58,6 +75,7 @@ def clean() -> None:
 
 
 def main() -> None:
+    use_utf8_console()
     if not ENTRY.exists():
         fail(f"Не найден входной файл: {ENTRY}")
     for folder in ("templates", "static"):
