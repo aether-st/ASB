@@ -41,7 +41,6 @@ def settings(tmp_path, monkeypatch, license_keys):
     monkeypatch.setenv("DIRECTOR_PASSWORD", DIRECTOR_PASSWORD)
     monkeypatch.setenv("STAFF_PASSWORD", STAFF_PASSWORD)
     monkeypatch.setenv("ASB_LICENSE_PUBKEYS", f"1:{license_keys[1]}")
-    monkeypatch.setenv("ASB_LEGACY_KEYS", "1")
     monkeypatch.setenv("ASB_TRIAL_DAYS", "3")
     monkeypatch.setenv("ASB_BACKUP_INTERVAL_HOURS", "24")
     return load_settings(base_dir=tmp_path, env_file=tmp_path / ".env", persist=False)

@@ -27,7 +27,7 @@ from .services.receipts import start_receipt_scheduler
 
 log = logging.getLogger("asb")
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 
 MAX_UPLOAD_BYTES = 32 * 1024 * 1024  # JSON-бэкап базы
 
@@ -134,6 +134,5 @@ def create_app(
         write_backup_file(config)
         rotate_backups(config)
 
-    log.info("ASB запущен: база %s, каталог %s, legacy-ключи: %s",
-             config.db_path, config.base_dir, config.allow_legacy_keys)
+    log.info("ASB запущен: база %s, каталог %s", config.db_path, config.base_dir)
     return app

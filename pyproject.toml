@@ -7,8 +7,10 @@ filterwarnings = ["ignore::DeprecationWarning"]
 [tool.ruff]
 line-length = 120
 target-version = "py310"
-# Старые примеры и сборочный скрипт оставлены как есть (не переписываем «примеры»)
-exclude = ["licensing.py", "admin_keygen.py", "printer.py", "build.py", ".venv", "dist", "build"]
+# Внимание: шаблоны здесь матчатся и по имени файла на любой глубине, поэтому
+# одиночные имена файлов в exclude недопустимы — так из проверок однажды выпал
+# asb/services/licensing.py. Исключаем только каталоги сборки и окружения.
+exclude = [".venv", "venv", "dist", "build", "*.egg-info"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "BLE", "C4", "RUF", "S"]

@@ -88,7 +88,7 @@ def main() -> None:
     ]
 
     print("📦 Сборка ASB...")
-    result = subprocess.run(args, cwd=ROOT, check=False)  # nosec B603 - фиксированная команда сборки
+    result = subprocess.run(args, cwd=ROOT, check=False)  # noqa: S603  # nosec B603 - фиксированная команда сборки
     if result.returncode != 0:
         fail("PyInstaller завершился с ошибкой")
 

@@ -114,10 +114,8 @@ class Settings:
     # где лежит код (шаблоны и статика) — не зависит от каталога данных
     code_dir: Path = field(default_factory=lambda: Path(__file__).resolve().parent.parent)
 
-    # лицензирование
+    # лицензирование: только офлайн-ключи Ed25519, сети не требуется
     license_public_keys: dict[int, str] = field(default_factory=dict)
-    revoke_url: str = ""
-    allow_legacy_keys: bool = True
     trial_days: int = 3
 
     # доступ
@@ -236,8 +234,6 @@ def load_settings(
         staff_password=staff_password,
         license_salt=license_salt,
         license_public_keys=_parse_public_keys(os.getenv("ASB_LICENSE_PUBKEYS")),
-        revoke_url=os.getenv("ASB_LICENSE_REVOKE_URL", "").strip(),
-        allow_legacy_keys=_as_bool(os.getenv("ASB_LEGACY_KEYS"), True),
         trial_days=_as_int(os.getenv("ASB_TRIAL_DAYS"), 3),
         allow_self_registration=_as_bool(os.getenv("ASB_SELF_REGISTRATION"), True),
         login_max_tries=_as_int(os.getenv("ASB_LOGIN_MAX_TRIES"), 5),
