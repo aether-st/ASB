@@ -131,3 +131,23 @@ def test_registration_can_be_disabled(settings, monkeypatch, license_keys):
     client = create_app(disabled, testing=True, start_background=False).test_client()
     response = client.post("/api/auth/register", json={"username": "x", "password": "secret1"})
     assert response.status_code == 403
+
+
+def test_shutdown_requires_director(app, staff, director):
+    """Завершить работу программы может только директор: продавец и аноним — нет."""
+    anon = app.test_client()  # отдельный клиент: фикстура director входит тем же client
+    assert anon.post("/api/shutdown").status_code == 401
+    assert staff.post("/api/shutdown").status_code == 403
+    response = director.post("/api/shutdown")
+    assert response.status_code == 200
+    # в тестовом режиме сервер остаётся жив, иначе тесты убивали бы сами себя
+    assert response.get_json() == {
+        "ok": True,
+        "stopped": False,
+        "note": "тестовый режим: сервер не останавливается",
+    }
+
+
+def test_shutdown_is_not_available_over_get(client):
+    """Остановка — только POST: случайный переход по ссылке не должен гасить программу."""
+    assert client.get("/api/shutdown").status_code == 405

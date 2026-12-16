@@ -1,14 +1,18 @@
-"""Вход, регистрация, выход."""
+"""Вход, регистрация, выход и завершение работы приложения."""
 
 from __future__ import annotations
 
 import logging
+import os
+import signal
+import threading
+import time
 
-from flask import Blueprint, jsonify, redirect, render_template, session, url_for
+from flask import Blueprint, current_app, jsonify, redirect, render_template, session, url_for
 from werkzeug.security import check_password_hash
 
 from ..runtime import json_body, license_service, settings
-from ..security import client_ip, limiter, login_key, record_audit
+from ..security import client_ip, director_required, limiter, login_key, login_required, record_audit
 from ..services import users as users_service
 from ..validation import ValidationError, parse_str
 
@@ -117,3 +121,31 @@ def logout():
     session.clear()
     log.info("Выход из системы: %s", user)
     return redirect(url_for("auth.login_page"))
+
+
+@bp.route("/api/shutdown", methods=["POST"])
+@login_required
+@director_required
+def shutdown_app():
+    """Остановить локальный сервер ASB — кнопка «Завершить» в верхней панели.
+
+    Нужна потому, что собранная под Windows программа работает без консольного окна:
+    закрыть её иначе можно было бы только диспетчером задач. Доступно только директору.
+    """
+    if current_app.config.get("TESTING"):
+        return jsonify({"ok": True, "stopped": False, "note": "тестовый режим: сервер не останавливается"})
+    record_audit("app_shutdown", entity="app")
+    log.warning("Остановка ASB по запросу директора %s", session.get("user_id"))
+
+    def stop() -> None:
+        time.sleep(0.7)  # дать ответу дойти до браузера
+        if os.name == "nt":
+            # На Windows os.kill завершает процесс сразу: чистой остановки сервера нет,
+            # но база в режиме WAL+synchronous=FULL, подтверждённые операции уже на диске.
+            os._exit(0)
+        os.kill(os.getpid(), signal.SIGINT)  # Linux/macOS: обычная остановка сервера
+        time.sleep(5)
+        os._exit(0)  # страховка: если сервер не остановился сам
+
+    threading.Thread(target=stop, daemon=True).start()
+    return jsonify({"ok": True, "stopped": True})
