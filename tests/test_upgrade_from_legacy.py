@@ -1,9 +1,14 @@
-"""Обновление со старой версии: старые данные, лицензия, триал и пользователи должны пережить апгрейд.
+"""Обновление со старой версии: старые данные, триал и пользователи должны пережить апгрейд.
 
 Это самый рискованный сценарий релиза: у клиента уже есть база, файл лицензии старого
 формата, метка триала старого формата и `users.json` прежней версии. Здесь мы собираем
 такой каталог вручную (сырым SQL, без новых колонок) и проверяем, что приложение
 поднимается, мигрирует схему и продолжает работать.
+
+Отдельно зафиксировано осознанное исключение: файл лицензии прежней схемы ключей
+(мастер-пример и публичный список) **больше не действует** — после обновления клиенту
+нужен новый ключ `ASB1-…`. Данные, пользователи и начатый пробный период при этом
+не теряются.
 """
 
 from __future__ import annotations
@@ -13,6 +18,7 @@ import sqlite3
 from datetime import datetime, timedelta
 
 import pytest
+from conftest import make_token
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
@@ -20,6 +26,7 @@ from werkzeug.security import generate_password_hash
 from asb import create_app
 from asb.db_durability import journal_mode
 from asb.extensions import db as database
+from asb.licensing.machine import binding_for_code, machine_code
 from asb.models import AuditLog, Product
 from asb.schema import SCHEMA_VERSION
 
@@ -102,7 +109,7 @@ def _make_legacy_environment(settings, *, trial_days_ago: int) -> None:
     finally:
         connection.close()
 
-    # лицензия старого формата (пример из прежней версии)
+    # лицензия старого формата: у клиента она осталась с прежней версии
     settings.license_file.write_text(
         json.dumps({"key": "ASB-MASTER-ISHIRA-LAB", "expires": (datetime.now() + timedelta(days=900)).isoformat()}),
         encoding="utf-8",
@@ -132,7 +139,7 @@ def _make_legacy_environment(settings, *, trial_days_ago: int) -> None:
     trial_path.write_text(json.dumps({"start_date": legacy_trial.isoformat(timespec="seconds")}), encoding="utf-8")
 
 
-def test_upgrade_keeps_data_schema_license_users_and_trial(settings):
+def test_upgrade_keeps_data_schema_license_users_and_trial(settings, license_keys):
     _make_legacy_environment(settings, trial_days_ago=30)
     trial_file = settings.trial_paths()[1]
     legacy_trial_start = json.loads(trial_file.read_text(encoding="utf-8"))["start_date"]
@@ -165,15 +172,20 @@ def test_upgrade_keeps_data_schema_license_users_and_trial(settings):
     # 3) база переведена в WAL, внешние ключи включены
     assert journal_mode(settings.db_path) == "wal"
 
-    # 4) старая лицензия продолжает работать, старый триал не обнулился
+    # 4) лицензия прежней схемы ключей не действует — нужна повторная активация новым ключом
     service = app.extensions["asb_license"]
-    assert service.activated() is True
+    assert service.stored() is None
+    assert service.activated() is False
+
+    # 5) начатый до обновления триал не обнулился
     migrated = json.loads(trial_file.read_text(encoding="utf-8"))
     assert "start" in migrated and migrated["start"].startswith(legacy_trial_start)
     assert service.trial().active is False  # 30 дней назад — период истёк
 
-    # 5) старые учётные записи пускают внутрь
+    # 6) после активации нового ключа старые учётные записи пускают внутрь
     client = app.test_client()
+    token = make_token(license_keys[0], machine_hash=binding_for_code(machine_code()), days=30)
+    assert client.post("/api/activate", json={"key": token}).status_code == 200
     assert client.post("/api/auth/login", json={"username": "director", "password": "legacy-pass"}).status_code == 200
     assert client.get("/api/products").status_code == 200
 
@@ -181,7 +193,7 @@ def test_upgrade_keeps_data_schema_license_users_and_trial(settings):
     assert staff.post("/api/auth/login", json={"username": "staff", "password": "legacy-staff"}).status_code == 200
     assert staff.get("/api/finance/summary").status_code == 403
 
-    # 6) продажа на обновлённой базе работает и попадает в кассу
+    # 7) продажа на обновлённой базе работает и попадает в кассу
     order = client.post(
         "/api/orders", json={"payment": "cash", "items": [{"product_id": 1, "qty": 2}]}
     )
@@ -189,7 +201,7 @@ def test_upgrade_keeps_data_schema_license_users_and_trial(settings):
     cash = next(a for a in client.get("/api/finance/summary").get_json() if a["name"] == "cash")
     assert cash["ins"] == 350  # 150 из старой базы + 200 новых
 
-    # 7) журнал регистрации завёлся и защищён триггерами
+    # 8) журнал регистрации завёлся и защищён триггерами
     rows = client.get("/api/audit").get_json()
     assert any(row["action"] == "order_create" for row in rows)
     with app.app_context():
@@ -198,7 +210,7 @@ def test_upgrade_keeps_data_schema_license_users_and_trial(settings):
             database.session.commit()
         database.session.rollback()
 
-    # 8) бэкап обновлённой базы создан
+    # 9) бэкап обновлённой базы создан
     assert list(settings.backups_dir.glob("asb_*.db"))
 
 

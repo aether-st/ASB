@@ -6,7 +6,7 @@ import logging
 import uuid
 
 import requests
-from flask import Blueprint, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, jsonify, redirect, render_template, url_for
 
 from ..licensing.tokens import LicenseError
 from ..runtime import json_body, license_service, settings
@@ -30,7 +30,9 @@ def activate_page():
     if service.activated():
         return redirect(url_for("pages.dashboard"))
     state = service.state()
-    return render_template("activate.html", trial_active=state["trial_active"])
+    return render_template(
+        "activate.html", trial_active=state["trial_active"], trial_days_left=state["trial_days_left"]
+    )
 
 
 @bp.route("/api/activate", methods=["POST"])
@@ -80,6 +82,6 @@ def create_payment():
             return jsonify({"ok": True, "payment_url": data["confirmation"]["confirmation_url"]})
         log.warning("ЮKassa ответила %s", response.status_code)
         return jsonify({"error": "Ошибка ЮKassa"}), 400
-    except Exception as exc:  # noqa: BLE001 - внешний сервис
+    except Exception as exc:
         log.error("Ошибка ЮKassa: %s", exc)
         return jsonify({"error": str(exc)}), 500

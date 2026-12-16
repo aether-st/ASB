@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+import pytest
 from conftest import make_token
 
 from asb.licensing.machine import machine_code
@@ -80,23 +81,43 @@ def test_activation_with_garbage_is_rejected(client):
         assert response.get_json()["error"]
 
 
-def test_legacy_example_keys_still_work(app, client):
-    """Старые примеры ключей не тронуты и продолжают активировать приложение."""
-    response = client.post("/api/activate", json={"key": "ASB-MASTER-ISHIRA-LAB"})
-    assert response.status_code == 200
-    assert _service(app).activated() is True
-    assert client.get("/login").status_code == 200
+@pytest.mark.parametrize(
+    "old_key",
+    [
+        "ASB-MASTER-ISHIRA-LAB",
+        "ILB-TRIAL-3DAYS-2026",
+        "ILB-3423-9F2A-1B4C-7E8D",
+        "ASB-3MONTH-2026",
+    ],
+)
+def test_keys_of_removed_scheme_are_rejected(app, client, old_key):
+    """Прежняя схема ключей удалена: мастер-пример и публичный список не активируют."""
+    response = client.post("/api/activate", json={"key": old_key})
+    assert response.status_code == 400
+    assert response.get_json()["error"]
+    assert _service(app).activated() is False
 
 
-def test_legacy_key_check_does_not_require_network(app, client, monkeypatch):
-    """Аудит: раньше проверка ключа ходила в GitHub на каждый запрос."""
+def test_old_license_file_requires_reactivation(app, client, settings):
+    """Файл лицензии прежнего формата не считается действующим."""
+    settings.license_file.write_text(
+        '{"key": "ASB-MASTER-ISHIRA-LAB", "expires": "2099-01-01T00:00:00"}', encoding="utf-8"
+    )
+    assert _service(app).stored() is None
+    assert _service(app).activated() is False
+
+
+def test_activation_and_gate_do_not_require_network(app, client, license_keys, monkeypatch):
+    """Сеть не нужна ни активации, ни проверке лицензии на обычных запросах."""
     import requests
 
     def explode(*args, **kwargs):  # pragma: no cover
-        raise AssertionError("сетевой вызов при обычном запросе")
+        raise AssertionError("сетевой вызов при работе с лицензией")
 
-    client.post("/api/activate", json={"key": "ASB-MASTER-ISHIRA-LAB"})
     monkeypatch.setattr(requests, "get", explode)
+    monkeypatch.setattr(requests, "post", explode)
+    token = make_token(license_keys[0], machine_hash=binding_for_code(machine_code()), days=30)
+    assert client.post("/api/activate", json={"key": token}).status_code == 200
     # гейт лицензии пройден без сети: страница ведёт на вход, а не на активацию
     page = client.get("/")
     assert page.status_code == 302

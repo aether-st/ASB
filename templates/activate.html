@@ -33,7 +33,7 @@ button:hover{background:#4f46e5}
   <p>Для запуска программы выберите тариф или введите ключ.</p>
   
   {% if trial_active %}
-  <div class="trial-badge">✨ У вас активен 3-дневный пробный период</div>
+  <div class="trial-badge">✨ Пробный период: осталось {{ trial_days_left }} дн.</div>
   {% endif %}
 
   <div class="tariffs">
@@ -62,7 +62,7 @@ button:hover{background:#4f46e5}
 
   <form onsubmit="activate(event)">
     <label>У меня уже есть лицензионный ключ:</label>
-    <input type="text" id="key" placeholder="XXXX-XXXX-XXXX-XXXX" required>
+    <input type="text" id="key" placeholder="ASB1-XXXXX-XXXXX-XXXXX-…" required>
     <button type="submit">Активировать</button>
     <div class="err" id="err"></div>
   </form>
