@@ -4,7 +4,8 @@
 Что делает:
   1. проверяет наличие PyInstaller;
   2. вшивает папку templates/ и static/ внутрь бинарника (приложение читает их из sys._MEIPASS);
-  3. собирает app.py в один файл (onefile, console);
+  3. собирает app.py в один файл: на Windows — без консольного окна и с иконкой
+     assets/asb.ico, на Linux — в консольном режиме (иконка в ELF не встраивается);
   4. готовый файл появляется в dist/.
 
 Запуск сборки:
@@ -36,6 +37,7 @@ ROOT = Path(__file__).resolve().parent
 ENTRY = ROOT / "app.py"
 NAME = "ASB"
 SEP = os.pathsep  # ':' на Unix, ';' на Windows
+ICON = ROOT / "assets" / "asb.ico"
 
 
 def use_utf8_console() -> None:
@@ -105,6 +107,16 @@ def main() -> None:
         "--exclude-module", "matplotlib",
     ]
 
+    # Иконка и отсутствие консольного окна — только для Windows-сборки.
+    # На Linux PyInstaller конвертирует .ico через Pillow (лишняя зависимость),
+    # а иконку в ELF всё равно не встраивает.
+    if os.name == "nt":
+        args.append("--noconsole")
+        if ICON.is_file():
+            args.append(f"--icon={ICON}")
+        else:
+            print(f"⚠️  Иконка {ICON} не найдена — собираю без неё")
+
     print("📦 Сборка ASB...")
     result = subprocess.run(args, cwd=ROOT, check=False)  # noqa: S603  # nosec B603 - фиксированная команда сборки
     if result.returncode != 0:
@@ -114,6 +126,9 @@ def main() -> None:
     size_mb = exe.stat().st_size / (1024 * 1024) if exe.exists() else 0
     print(f"\n✅ Готово: {exe}  ({size_mb:.1f} МБ)")
     print("   Не забудьте положить .env рядом с файлом (секреты в бинарник не вшиваются).")
+    if os.name == "nt":
+        print("   Windows-сборка запускается без консольного окна; ошибки показываются")
+        print("   системным диалогом, подробности пишутся в logs/asb.log.")
 
 
 if __name__ == "__main__":

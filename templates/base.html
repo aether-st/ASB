@@ -184,6 +184,9 @@ button:hover{transform:translateY(-1px)}
   <span style="color:var(--muted);font-size:.85em;margin-right:12px; font-weight:600;">
     {{ 'директор' if is_director else 'персонал' }}
   </span>
+  {% if is_director %}
+  <button class="btn-secondary btn-sm" onclick="stopAsb()" title="Остановить программу на этом компьютере">Завершить</button>
+  {% endif %}
   <button class="btn-secondary btn-sm" onclick="location.href='/logout'">Выход</button>
 </nav>
 <main class="container">{% block content %}{% endblock %}</main>
@@ -198,6 +201,13 @@ const escAttr=esc;
 const statusRu={new:'Новый',done:'Выполнен',cancelled:'Отменён'};
 const payRu={cash:'наличные',bank:'счёт',terminal:'карта'};
 const IS_DIRECTOR=document.body.dataset.role==='director';
+/* Остановка программы: в Windows-сборке нет консольного окна, поэтому завершать
+   работу нужно из интерфейса. Доступно только директору (проверяется на сервере). */
+async function stopAsb(){
+  if(!confirm('Завершить работу ASB на этом компьютере?')) return;
+  try{ await fetch('/api/shutdown',{method:'POST'}); }catch(e){}
+  document.body.innerHTML='<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;gap:10px;text-align:center"><h2 style="margin:0">ASB остановлен</h2><p style="color:var(--muted);margin:0">Это окно браузера можно закрыть.<br>Чтобы продолжить работу, запустите ASB снова.</p></div>';
+}
 </script>
 {% block scripts %}{% endblock %}
 </body>
