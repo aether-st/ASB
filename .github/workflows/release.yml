@@ -13,6 +13,10 @@ jobs:
   build:
     name: Сборка (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    env:
+      # Windows-раннер отдаёт вывод в cp1252: без UTF-8 падает печать русских
+      # сообщений в лог сборки (проверено Windows-сборкой в CI).
+      PYTHONUTF8: "1"
     strategy:
       fail-fast: false
       matrix:
