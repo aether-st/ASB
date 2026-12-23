@@ -47,6 +47,14 @@ def _as_int(raw: str | None, default: int) -> int:
         return default
 
 
+def _as_float(raw: str | None, default: float) -> float:
+    """Прочитать число с плавающей точкой (для процентов комиссии)."""
+    try:
+        return float(str(raw).strip())
+    except (TypeError, ValueError):
+        return default
+
+
 def _read_env_file(path: Path) -> dict[str, str]:
     values: dict[str, str] = {}
     if not path.exists():
@@ -142,6 +150,15 @@ class Settings:
     # приём оплаты (необязательно)
     yookassa_shop_id: str = ""
     yookassa_secret_key: str = ""
+    # Комиссия площадки в процентах от тарифа: покрывает эквайринг (ЮKassa берёт
+    # около 3,5%) и НПД. 0 — включено в цену тарифа, покупатель платит ровно 499 ₽.
+    platform_fee_percent: float = 0.0
+    # Куда вернуть покупателя после оплаты. По умолчанию — своя же страница
+    # активации; сервис выдачи лицензий подставляет страницу с ключом.
+    payment_return_url: str = ""
+    # Адрес сервиса выдачи лицензий (license-server). Нужен только чтобы показать
+    # ключ на экране активации после оплаты; проверка лицензии в сеть не ходит.
+    license_service_url: str = ""
 
     @property
     def instance_dir(self) -> Path:
@@ -252,5 +269,8 @@ def load_settings(
         integrity_check=_as_bool(os.getenv("ASB_INTEGRITY_CHECK"), True),
         yookassa_shop_id=os.getenv("YOOKASSA_SHOP_ID", "").strip(),
         yookassa_secret_key=os.getenv("YOOKASSA_SECRET_KEY", "").strip(),
+        platform_fee_percent=max(0.0, _as_float(os.getenv("ASB_PLATFORM_FEE_PERCENT"), 0.0)),
+        payment_return_url=os.getenv("ASB_PAYMENT_RETURN_URL", "").strip(),
+        license_service_url=os.getenv("ASB_LICENSE_SERVICE_URL", "").strip(),
     )
     return settings
